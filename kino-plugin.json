@@ -2,7 +2,7 @@
   "id": "movio",
   "name": "Movio",
   "icon": "movio.png",
-  "version": "9.6.1",
+  "version": "9.6.2",
   "apiVersion": 9,
   "entry": "plugin.js",
   "description": "Cartelera de películas, series y anime con reproducción desde servidores públicos.",
