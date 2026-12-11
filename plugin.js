@@ -1624,3 +1624,155 @@ async function jkResolve(path, force) {
     userMessage: "Ningún servidor soltó el video. Prueba otro capítulo.",
   });
 }
+// ================= Pantalla con diseño de app (inicio, carátulas y búsqueda) =================
+
+var HOMEC = null;
+
+function chico(it) {
+  return { id: it.id, ref: it.ref, title: it.title, kind: it.kind, year: it.year, poster: it.poster };
+}
+
+async function cargarInicio() {
+  if (HOMEC && nowMs() - HOMEC.t < 5 * 60 * 1000) return HOMEC.v;
+  var rows = await home();
+  var hero = null;
+  var filas = [];
+  for (var i = 0; i < rows.length && filas.length < 8; i++) {
+    var r = rows[i];
+    var its = (r.items || []).slice(0, 16);
+    if (!its.length) continue;
+    if (!hero) {
+      for (var j = 0; j < its.length; j++) {
+        if (its[j].backdrop) {
+          hero = {
+            id: its[j].id, ref: its[j].ref, kind: its[j].kind, title: its[j].title,
+            text: String(its[j].overview || "").slice(0, 170), image: its[j].backdrop,
+          };
+          break;
+        }
+      }
+    }
+    filas.push({ title: r.title, ref: r.ref, items: its.map(chico) });
+  }
+  var v = { hero: hero, filas: filas };
+  if (filas.length) HOMEC = { t: nowMs(), v: v };
+  return v;
+}
+
+var BUSCANDO = { ui: [{ show: "cargando" }, { hide: "resultados" }], event: "buscar" };
+
+export async function screen(ctx) {
+  var state = (ctx && ctx.state) || {};
+  var buscando = state.buscando === true;
+
+  var appBar = {
+    type: "AppBar", dense: true, title: "Movio",
+    actions: buscando ? [] : [
+      { type: "IconButton", icon: "search", labelText: "Buscar", labelTextEn: "Search", onPressed: "abrir_busqueda" },
+    ],
+  };
+  if (buscando) {
+    appBar.leading = { type: "IconButton", icon: "arrow_back", labelText: "Cerrar búsqueda", labelTextEn: "Close search", onPressed: "cerrar_busqueda" };
+    appBar.title = "Buscar";
+    appBar.titleEn = "Search";
+  }
+
+  if (buscando) {
+    var res = Array.isArray(state.resultados) ? state.resultados : null;
+    var cuerpo;
+    if (res && res.length) {
+      cuerpo = { type: "titleGrid", key: "cuadricula", items: res, columns: { compact: 3, medium: 4, expanded: 6 } };
+    } else if (res) {
+      cuerpo = { type: "emptyState", title: "Sin resultados", titleEn: "No results", text: "Prueba con otro nombre.", textEn: "Try another name.", icon: "search" };
+    } else {
+      cuerpo = { type: "emptyState", title: "Busca películas, series y anime", titleEn: "Search movies, series and anime", icon: "search" };
+    }
+    return {
+      type: "Scaffold",
+      appBar: appBar,
+      body: {
+        type: "Column", gap: 8, children: [
+          {
+            type: "TextField", key: "q", kind: "search", padding: 12, autofocus: true,
+            labelText: "¿Qué quieres ver?", labelTextEn: "What do you want to watch?",
+            trailingIcon: "search", trailingLabel: "Buscar", trailingLabelEn: "Search",
+            onSubmitted: BUSCANDO, onTrailingTap: BUSCANDO,
+          },
+          { type: "Column", key: "cargando", hidden: true, padding: 24, crossAxisAlignment: "center",
+            children: [{ type: "CircularProgressIndicator", text: "Buscando", textEn: "Searching" }] },
+          { type: "Column", key: "resultados", flex: 1, children: [cuerpo] },
+        ],
+      },
+    };
+  }
+
+  if (state.fase !== "lista") {
+    return {
+      type: "Scaffold", appBar: appBar,
+      body: { type: "Column", gap: 16, children: [
+        { type: "Skeleton", shape: "block", height: 240 },
+        { type: "CircularProgressIndicator", text: "Cargando cartelera", textEn: "Loading" },
+      ] },
+    };
+  }
+
+  var filas = Array.isArray(state.filas) ? state.filas : [];
+  if (!filas.length) {
+    return {
+      type: "Scaffold", appBar: appBar,
+      body: { type: "Column", gap: 12, crossAxisAlignment: "center", mainAxisAlignment: "center", children: [
+        { type: "emptyState", title: "No se pudo cargar la cartelera", titleEn: "Could not load the catalog", text: "Revisa tu conexión e inténtalo de nuevo.", textEn: "Check your connection and try again.", icon: "warning" },
+        { type: "ElevatedButton", labelText: "Reintentar", labelTextEn: "Retry", onPressed: "recargar" },
+      ] },
+    };
+  }
+
+  var items = [];
+  var hero = state.hero;
+  if (hero && hero.image) {
+    var abrir = { go: { title: { ref: hero.ref, kind: hero.kind, id: hero.id, title: hero.title } } };
+    items.push({
+      type: "heroCard", key: "hero", title: hero.title, text: hero.text, image: hero.image,
+      h: { compact: 240, medium: 320, expanded: 320 },
+      buttons: [
+        { type: "ElevatedButton", icon: "play", labelText: "Ver ahora", labelTextEn: "Watch now", onPressed: abrir },
+        { type: "TextButton", icon: "search", labelText: "Buscar", labelTextEn: "Search", onPressed: "abrir_busqueda" },
+      ],
+    });
+  }
+  for (var i = 0; i < filas.length; i++) {
+    var f = filas[i];
+    var rail = { type: "titleRail", key: "fila" + i, title: f.title, size: "large", items: f.items };
+    if (f.ref) rail.ref = f.ref;
+    items.push(rail);
+  }
+  return { type: "Scaffold", appBar: appBar, body: { type: "ListView", key: "inicio", items: items } };
+}
+
+export async function screenEvent(ctx) {
+  var name = ctx && ctx.name;
+  if (name === "open" || name === "recargar") {
+    try {
+      var v = await cargarInicio();
+      return { state: { fase: "lista", hero: v.hero || null, filas: v.filas } };
+    } catch (e) {
+      try { kino.log("pantalla: inicio falló " + String((e && (e.code || e.message)) || e)); } catch (e2) {}
+      return { state: { fase: "lista", filas: [] } };
+    }
+  }
+  if (name === "abrir_busqueda") return { state: { buscando: true, resultados: null } };
+  if (name === "cerrar_busqueda") return { state: { buscando: false } };
+  if (name === "buscar") {
+    var q = String((ctx && ctx.value) || "").trim();
+    if (!q) return { ui: [{ hide: "cargando" }, { show: "resultados" }] };
+    var out = [];
+    try {
+      var r = await search(q);
+      out = (r || []).slice(0, 60).map(chico);
+    } catch (e) {
+      try { kino.log("pantalla: búsqueda falló " + String((e && (e.code || e.message)) || e)); } catch (e2) {}
+    }
+    return { state: { resultados: out }, ui: [{ hide: "cargando" }, { show: "resultados" }] };
+  }
+  return null;
+}
