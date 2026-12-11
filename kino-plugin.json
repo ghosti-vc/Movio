@@ -2,7 +2,7 @@
   "id": "movio",
   "name": "Movio",
   "icon": "Imagen.png",
-  "version": "8.7.1",
+  "version": "8.7.2",
   "apiVersion": 9,
   "entry": "plugin.js",
   "description": "Cartelera de películas, series y anime con reproducción desde servidores públicos.",
@@ -41,11 +41,5 @@
       "hint": "Host del panel. Cámbialo solo si deja de responder." },
     { "key": "enlace", "label": "Enlace de acceso", "type": "text",
       "hint": "Enlace del correo. Solo hace falta una vez." }
-  ],
-  "enhancements": {
-    "14": {
-      "capabilities": ["screen"],
-      "screen": { "label": "Movio", "labelEn": "Movio", "icon": "movie", "menuOpens": "screen" }
-    }
-  }
+  ]
 }
