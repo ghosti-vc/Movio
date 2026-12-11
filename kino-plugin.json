@@ -1,6 +1,7 @@
 {
   "id": "movio",
   "name": "Movio",
+  "icon": "Imagen.png",
   "version": "8.5.28",
   "apiVersion": 9,
   "entry": "plugin.js",
