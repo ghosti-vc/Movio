@@ -17,13 +17,7 @@ const GENRES = {
 function withTimeout(p, ms) {
   return Promise.race([
     p,
-    new Promise(function (res) {
-      try {
-        setTimeout(function () { res(null); }, ms);
-      } catch (e) {
-        res(null);
-      }
-    }),
+    kino.sleep(ms).then(function () { return null; }, function () { return null; }),
   ]);
 }
 
@@ -1132,9 +1126,7 @@ async function jkGet(path, referer, opts) {
   var lastErr = null;
   for (var attempt = 0; attempt <= retries; attempt++) {
     try {
-      if (attempt > 0 && typeof setTimeout !== "undefined") {
-        await new Promise(function (res) { setTimeout(res, 250 * attempt); });
-      }
+      if (attempt > 0) await kino.sleep(250 * attempt);
       var r = await kino.fetch(url, {
         headers: jkHdr(referer ? { Referer: referer } : null),
         timeoutMs: timeoutMs,
